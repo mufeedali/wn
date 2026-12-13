@@ -18,6 +18,7 @@ from wn._queries import (
     get_adjposition,
     get_definitions,
     get_entry_forms,
+    get_entry_lemma,
     get_entry_senses,
     get_examples,
     get_expanded_synset_relations,
@@ -221,11 +222,9 @@ class Word(_LexiconDataElement):
 
         """
         lexicons = self._get_lexicons()
-        lemma_data = next(get_entry_forms(self.id, lexicons))
         if data:
-            return _make_form(*lemma_data)
-        else:
-            return lemma_data[0]
+            return _make_form(*next(get_entry_forms(self.id, lexicons)))
+        return next(get_entry_lemma(self.id, lexicons))
 
     @overload
     def forms(self, *, data: Literal[False] = False) -> list[str]: ...

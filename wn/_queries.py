@@ -567,6 +567,22 @@ def get_entry_forms(id: str, lexicons: Sequence[str]) -> Iterator[Form]:
         yield (*row[1:], prons, tags)
 
 
+def get_entry_lemma(id: str, lexicons: Sequence[str]) -> Iterator[str]:
+    query = f"""
+          WITH lexspecs(s) AS (VALUES {_vs(lexicons)})
+        SELECT f.form
+          FROM forms AS f
+          JOIN entries AS e ON e.rowid = entry_rowid
+          JOIN lexicons AS lex ON lex.rowid = e.lexicon_rowid
+         WHERE e.id = ?
+           AND lex.specifier IN lexspecs
+         ORDER BY f.rank
+         LIMIT 1
+    """
+    for (form,) in connect().execute(query, (*lexicons, id)):
+        yield form
+
+
 def get_synsets_for_ilis(
     ilis: Collection[str],
     lexicons: Sequence[str],
