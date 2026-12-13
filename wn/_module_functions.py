@@ -3,7 +3,6 @@ from typing import Literal, overload
 from wn._config import ResolvedProjectInfo, config
 from wn._core import Form, Sense, Synset, Word
 from wn._db import clear_connections, connect, list_lexicons_safe
-from wn._download import download
 from wn._exceptions import Error
 from wn._lexicon import Lexicon
 from wn._util import format_lexicon_specifier
@@ -78,6 +77,8 @@ def reset_database(rebuild: bool = False) -> None:
     config.database_path.unlink(missing_ok=True)
     connect()
     if rebuild:
+        from wn._download import download
+
         for spec in specs:
             download(spec)
     clear_connections()
