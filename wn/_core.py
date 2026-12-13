@@ -39,9 +39,10 @@ from wn._queries import (
 from wn._util import unique_list
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterable, Iterator, Sequence
 
     from wn._metadata import Metadata
+    from wn._queries import _SenseWithEntry
 
 
 _INFERRED_SYNSET = "*INFERRED*"
@@ -268,7 +269,7 @@ class Word(_LexiconDataElement):
         """
         lexicons = self._get_lexicons()
         iterable = get_entry_senses(self.id, lexicons)
-        return [Sense(*sense_data, _lexconf=self._lexconf) for sense_data in iterable]
+        return _make_senses(iterable, self._lexconf)
 
     def metadata(self) -> Metadata:
         """Return the word's metadata."""
@@ -659,7 +660,7 @@ class Synset(_Relatable):
         """
         lexicons = self._get_lexicons()
         iterable = get_synset_members(self.id, lexicons)
-        return [Sense(*sense_data, _lexconf=self._lexconf) for sense_data in iterable]
+        return _make_senses(iterable, self._lexconf)
 
     def lexicalized(self) -> bool:
         """Return True if the synset is lexicalized."""
@@ -965,10 +966,19 @@ class Count(LexiconElementWithMetadata):
     _metadata: Metadata | None = field(default=None, repr=False, compare=False)
 
 
+def _make_senses(
+    rows: Iterable[_SenseWithEntry], lexconf: LexiconConfiguration
+) -> list[Sense]:
+    return [
+        Sense(id, entry_id, synset_id, lex, _lexconf=lexconf, _entry=(pos, entry_lex))
+        for id, entry_id, synset_id, lex, pos, entry_lex in rows
+    ]
+
+
 class Sense(_Relatable):
     """Class for modeling wordnet senses."""
 
-    __slots__ = "_entry_id", "_synset_id"
+    __slots__ = "_entry", "_entry_id", "_synset_id"
     __module__ = "wn"
 
     _ENTITY_TYPE = _EntityType.SENSES
@@ -980,10 +990,12 @@ class Sense(_Relatable):
         synset_id: str,
         _lexicon: str = "",
         _lexconf: LexiconConfiguration = _EMPTY_LEXCONFIG,
+        _entry: tuple[str, str] | None = None,
     ):
         super().__init__(id=id, _lexicon=_lexicon, _lexconf=_lexconf)
         self._entry_id = entry_id
         self._synset_id = synset_id
+        self._entry = _entry
 
     def __repr__(self) -> str:
         return f"Sense({self.id!r})"
@@ -997,6 +1009,9 @@ class Sense(_Relatable):
             Word('pwn-spigot-n')
 
         """
+        if self._entry is not None:
+            pos, lex = self._entry
+            return Word(self._entry_id, pos, _lexicon=lex, _lexconf=self._lexconf)
         lexicons = self._get_lexicons()
         id, pos, lex = next(find_entries(id=self._entry_id, lexicons=lexicons))
         return Word(id, pos, _lexicon=lex, _lexconf=self._lexconf)

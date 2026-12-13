@@ -69,6 +69,14 @@ Sense = tuple[
     str,  # synset_id
     str,  # lexicon specifier
 ]
+_SenseWithEntry = tuple[
+    str,  # id
+    str,  # entry_id
+    str,  # synset_id
+    str,  # lexicon specifier
+    str,  # entry pos
+    str,  # entry lexicon specifier
+]
 _Sense_Relation = tuple[
     str,  # rel_name
     str,  # lexicon
@@ -799,7 +807,7 @@ def get_syntactic_behaviours(
 
 def _get_senses(
     id: str, sourcetype: str, lexicons: Sequence[str], order_by_rank: bool = True
-) -> Iterator[Sense]:
+) -> Iterator[_SenseWithEntry]:
     conn = connect()
     match sourcetype:
         case "entry":
@@ -810,10 +818,12 @@ def _get_senses(
             raise Error(f"invalid sense source type: {sourcetype}")
     order_col = f"{sourcetype}_rank" if order_by_rank else "rowid"
     query = f"""
-        SELECT s.id, e.id, ss.id, slex.specifier
+        SELECT s.id, e.id, ss.id, slex.specifier, e.pos, elex.specifier
           FROM senses AS s
           JOIN entries AS e
             ON e.rowid = s.entry_rowid
+          JOIN lexicons AS elex
+            ON elex.rowid = e.lexicon_rowid
           JOIN synsets AS ss
             ON ss.rowid = s.synset_rowid
           JOIN lexicons AS slex
@@ -827,13 +837,13 @@ def _get_senses(
 
 def get_entry_senses(
     sense_id: str, lexicons: Sequence[str], order_by_rank: bool = True
-) -> Iterator[Sense]:
+) -> Iterator[_SenseWithEntry]:
     yield from _get_senses(sense_id, "entry", lexicons, order_by_rank)
 
 
 def get_synset_members(
     synset_id: str, lexicons: Sequence[str], order_by_rank: bool = True
-) -> Iterator[Sense]:
+) -> Iterator[_SenseWithEntry]:
     yield from _get_senses(synset_id, "synset", lexicons, order_by_rank)
 
 

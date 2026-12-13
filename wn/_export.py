@@ -7,8 +7,8 @@ from wn._lexicon import Lexicon
 from wn._queries import (
     Form,
     Pronunciation,
-    Sense,
     Tag,
+    _SenseWithEntry,
     find_entries,
     find_proposed_ilis,
     find_senses,
@@ -250,14 +250,14 @@ class _LMFExporter:
         lexspec = self.lexspecs.primary
         lexicons = self.lexspecs if extension else (lexspec,)
         for i, sense in enumerate(get_entry_senses(id, lexicons, False), 1):
-            sid, _, _, lex = sense
+            sid, _, _, lex, *_ = sense
             if lex == lexspec:
                 yield self._sense(sense, index, i)
             elif extension and (ext_sense := self._ext_sense(sid)):
                 yield ext_sense
 
-    def _sense(self, sense: Sense, index: str | None, i: int) -> lmf.Sense:
-        id, _, synset_id, lexspec = sense
+    def _sense(self, sense: _SenseWithEntry, index: str | None, i: int) -> lmf.Sense:
+        id, _, synset_id, lexspec, *_ = sense
         lmf_sense = lmf.Sense(
             id=id,
             synset=synset_id,
