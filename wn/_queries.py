@@ -367,47 +367,52 @@ def _load_lemmas_with_details(
     yield from forms_dict.values()
 
 
+def find_lemma_forms(
+    forms: Sequence[str] = (),
+    pos: str | None = None,
+    lexicons: Sequence[str] = (),
+    normalized: bool = False,
+    search_all_forms: bool = False,
+) -> Iterator[str]:
+    conn = connect()
+    cte, cteparams, conditions, condparams = _build_entry_conditions(
+        forms, pos, lexicons, normalized, search_all_forms
+    )
+    condition = ""
+    if conditions:
+        condition = "AND " + "\n           AND ".join(conditions)
+    query = f"""
+          {cte}
+        SELECT f.form
+          FROM forms AS f
+          JOIN entries AS e ON e.rowid = f.entry_rowid
+          JOIN lexicons AS lex ON lex.rowid = e.lexicon_rowid
+         WHERE f.rank = 0
+         {condition}
+         ORDER BY f.rowid ASC
+    """
+    for (form,) in conn.execute(query, cteparams + condparams):
+        yield form
+
+
 def find_lemmas(
     forms: Sequence[str] = (),
     pos: str | None = None,
     lexicons: Sequence[str] = (),
     normalized: bool = False,
     search_all_forms: bool = False,
-    load_details: bool = False,
 ) -> Iterator[Form]:
-    """Find lemmas matching the given criteria.
+    """Find lemmas matching the given criteria, with pronunciations and tags.
 
     Returns form data for the lemma of each matching entry.
-    If load_details is False, pronunciations and tags are not loaded.
     """
     conn = connect()
     cte, cteparams, conditions, condparams = _build_entry_conditions(
         forms, pos, lexicons, normalized, search_all_forms
     )
-
-    if not load_details:
-        # Fast path: don't load pronunciations and tags
-        condition = ""
-        if conditions:
-            condition = "AND " + "\n           AND ".join(conditions)
-        query = f"""
-              {cte}
-            SELECT f.form, f.id, f.script, lex.specifier
-              FROM forms AS f
-              JOIN entries AS e ON e.rowid = f.entry_rowid
-              JOIN lexicons AS lex ON lex.rowid = e.lexicon_rowid
-             WHERE f.rank = 0
-             {condition}
-             ORDER BY f.rowid ASC
-        """
-        for row in conn.execute(query, cteparams + condparams):
-            form, form_id, script, lexicon = row
-            yield (form, form_id, script, lexicon, [], [])
-    else:
-        # Full path: load pronunciations and tags
-        yield from _load_lemmas_with_details(
-            conn, cte, cteparams, conditions, condparams, bool(lexicons)
-        )
+    yield from _load_lemmas_with_details(
+        conn, cte, cteparams, conditions, condparams, bool(lexicons)
+    )
 
 
 def find_senses(

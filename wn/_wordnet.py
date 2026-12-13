@@ -8,6 +8,7 @@ from wn._exceptions import Error, WnWarning
 from wn._lexicon import Lexicon, LexiconConfiguration
 from wn._queries import (
     find_entries,
+    find_lemma_forms,
     find_lemmas,
     find_senses,
     find_synsets,
@@ -201,8 +202,6 @@ class Wordnet:
             [Form(value='wolf')]
 
         """
-        form_data = _find_lemmas(self, form, pos, load_details=data)
-
         if data:
             return [
                 Form(
@@ -213,11 +212,12 @@ class Wordnet:
                     _pronunciations=tuple(Pronunciation(*p) for p in prons),
                     _tags=tuple(Tag(*t) for t in tags),
                 )
-                for form, id, script, lex, prons, tags in form_data
+                for form, id, script, lex, prons, tags in _find_lemmas(
+                    self, form, pos, find_lemmas
+                )
             ]
 
-        # When data=False, extract and deduplicate strings
-        return list(dict.fromkeys(fd[0] for fd in form_data))
+        return list(dict.fromkeys(_find_lemmas(self, form, pos, find_lemma_forms)))
 
     def synset(self, id: str) -> Synset:
         """Return the first synset in this wordnet with identifier *id*."""
@@ -318,23 +318,21 @@ def _resolve_lexicon_dependencies(
 
 
 def _find_lemmas(
-    w: Wordnet, form: str | None, pos: str | None, load_details: bool = False
-) -> Iterator[tuple]:
-    """Return an iterator of matching lemma form data.
+    w: Wordnet, form: str | None, pos: str | None, query_func: Callable
+) -> Iterator:
+    """Return an iterator of matching lemma data from *query_func*.
 
-    This works like _find_helper but returns raw form tuples instead of
-    Word/Sense/Synset objects. The load_details parameter controls whether
-    pronunciations and tags are loaded from the database.
+    This works like _find_helper but returns raw query results instead
+    of Word/Sense/Synset objects.
     """
     kwargs: dict = {
         "lexicons": w._lexconf.lexicons,
         "search_all_forms": w._search_all_forms,
-        "load_details": load_details,
     }
 
     # easy case is when there is no form
     if form is None:
-        yield from find_lemmas(pos=pos, **kwargs)
+        yield from query_func(pos=pos, **kwargs)
         return
 
     # if there's a form, we may need to lemmatize and normalize
@@ -348,7 +346,7 @@ def _find_lemmas(
     if not forms:
         forms = {pos: {form}}
 
-    yield from _query_with_forms(find_lemmas, forms, normalize, kwargs)
+    yield from _query_with_forms(query_func, forms, normalize, kwargs)
 
 
 def _query_with_forms(
@@ -356,7 +354,7 @@ def _query_with_forms(
     forms: dict[str | None, set[str]],
     normalize: NormalizeFunction | None,
     kwargs: dict,
-) -> list[tuple]:
+) -> list:
     """Query database with forms, falling back to normalized forms if needed.
 
     Queries the database for each pos/forms combination. If a normalizer
