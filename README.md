@@ -1,4 +1,8 @@
+## Do NOT use this repo
 
+This repo is a fork of the official [`wn`](https://github.com/goodmami/wn) repo but with modifications specifically for use in [Wordbook](https://github.com/mufeedali/Wordbook). These are usually changes that don't make sense for the general use case of `wn`, mostly around performance. I intend to keep the changes generally easy to rebase and especially never touch the schema. If a change makes sense upstream, I'll probably upstream it myself. If I don't, please feel free to upstream it yourself or open an issue here.
+
+## Original README
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/goodmami/wn/main/docs/_static/wn-logo.svg" alt="Wn logo">
